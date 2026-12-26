@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "clinestra-agents"
+dynamic = ["version"]
+description = "AI agents for Clinestra: levels, skills, tools and approvals, with your own model keys."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "LICENSE-NOTICE.md"]
+authors = [{ name = "Augsidius" }]
+# Fork this repository; it is not published to PyPI.
+classifiers = ["Private :: Do Not Upload", "Development Status :: 3 - Alpha", "Intended Audience :: Healthcare Industry"]
+dependencies = [
+  "clinestra>=0.4,<0.5",
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.27",
+  "anthropic>=1.0",
+  "cryptography>=42",
+  "httpx>=0.25",
+]
+
+[project.optional-dependencies]
+postgres = ["clinestra[postgres]"]
+test = ["pytest>=7"]
+
+[project.urls]
+Source = "https://github.com/augsidius/clinestra-agents"
+
+[tool.hatch.version]
+path = "src/clinestra_agents/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clinestra_agents"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
