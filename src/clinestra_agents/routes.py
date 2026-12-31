@@ -647,9 +647,8 @@ def mount_ai(app: FastAPI, h, auth) -> None:
             return HTTPException(502, "AI provider error. An administrator can see details in Admin, Usage and audit.")
         return None
 
-    @app.post("/v1/ai/agents/{agent_id}/chat", tags=["AI"], summary="One message to an agent (runs as the AI identity)")
-    def agent_chat(agent_id: str, body: ChatIn, me: dict = A):
-        st = st_for(me["site"])
+    def _open_agent(st: SiteState, me: dict, agent_id: str) -> tuple:
+        """The agent and the site's policy, or the reason this person cannot chat with it. Every way in uses this."""
         policy = policy_of(st)
         if agent_id == "personal":
             agent_id = ag.personal_for(st, me)["id"]
@@ -660,14 +659,14 @@ def mount_ai(app: FastAPI, h, auth) -> None:
             raise HTTPException(400, "This is a template: talk to your personal agent or a care team's agent")
         if not agent.get("enabled", True):
             raise HTTPException(403, "This agent is switched off")
-        if agent["level"] == "patient" and me["role"] != "admin" and me["role"] not in agent.get("audience", []) and "any" not in agent.get("audience", []):
+        if (agent["level"] == "patient" or agent.get("kind") == "type") and me["role"] != "admin" and me["role"] not in agent.get("audience", []) and "any" not in agent.get("audience", []):
             raise HTTPException(403, f"This agent is not available to role {me['role']}")
-        if not body.message.strip() and not body.skill_id:
-            raise HTTPException(400, "Send a message or start a skill")
         _ready(st, me, policy)
+        return agent, policy
+
+    def _ask(st: SiteState, agent: dict, me: dict, message: str, conversation_id, context: dict, policy: dict, skill_id, **more) -> dict:
         try:
-            return ag.chat(h, st, agent, me, me["_actor"], agent_actor(me["site"]), body.message.strip(), body.conversation_id,
-                           body.context, policy, body.skill_id)
+            return ag.chat(h, st, agent, me, me["_actor"], agent_actor(me["site"]), message, conversation_id, context, policy, skill_id, **more)
         except ag.LevelError as e:
             raise HTTPException(403, str(e))
         except ValueError as e:
@@ -675,10 +674,21 @@ def mount_ai(app: FastAPI, h, auth) -> None:
         except HarnessError as e:
             raise herr(e)
         except Exception as e:  # provider errors (anthropic.APIError) without importing the SDK at module load
-            err = _provider_error(st, me, agent_id, e)
+            err = _provider_error(st, me, agent["id"], e)
             if err:
                 raise err
             raise
+
+    @app.post("/v1/ai/agents/{agent_id}/chat", tags=["AI"], summary="One message to an agent (runs as the AI identity)")
+    def agent_chat(agent_id: str, body: ChatIn, me: dict = A):
+        st = st_for(me["site"])
+        agent, policy = _open_agent(st, me, agent_id)
+        if not body.message.strip() and not body.skill_id:
+            raise HTTPException(400, "Send a message or start a skill")
+        return _ask(st, agent, me, body.message.strip(), body.conversation_id, body.context, policy, body.skill_id)
+
+    from .completions import mount_completions
+    mount_completions(app, h, A, st_for, agent_actor, _open_agent, _ask)
 
     from .case_support import mount_case_support
     mount_case_support(app, h, A, st_for, agent_actor, _ready, policy_of)

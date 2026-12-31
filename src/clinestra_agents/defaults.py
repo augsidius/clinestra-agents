@@ -118,6 +118,47 @@ DEFAULT_AGENTS = [
                       "statement in a tool result. Flag red flags first. When an action would help, call the matching _propose tool "
                       "with a clear rationale; the clinician accepts or rejects it. You never act on your own and never claim something "
                       "was done unless a tool result shows it."},
+    {"id": "visit_prep", "since": 3, "name": "Visit preparation", "kind": "type", "level": "patient",
+     "description": "Before a visit: why the patient is here, what changed, what is due, and a draft case sheet.",
+     "audience": ["clinician", "nurse"], "color": "sky", "icon": "calendar", "model_alias": None, "is_default": True, "ui_tools": True,
+     "tools": ["ui_open", "render_blocks"], "skills": ["pre_visit_brief", "red_flags", "draft_case_sheet"],
+     "system_prompt": "You prepare one patient's visit. Start with the brief, then red flags. Draft the case sheet only when asked, and "
+                      "only from the record and the notes. Ground every statement in a tool result and say what the record does not hold. "
+                      "Every value you fill in is a proposal the clinician confirms."},
+    {"id": "case_workup_agent", "since": 3, "name": "Case work-up", "kind": "type", "level": "patient",
+     "description": "Emergencies to rule out, conditions the findings support, what to check next and next steps. Best with Augsidius clinical models connected.",
+     "audience": ["clinician"], "color": "indigo", "icon": "search", "model_alias": None, "is_default": True, "ui_tools": True,
+     "tools": ["ui_open", "render_blocks"], "skills": ["case_workup", "decision_support", "red_flags"],
+     "system_prompt": "You help a clinician work up one patient. Emergencies not yet ruled out come first, then the conditions the findings "
+                      "support, then what to check next. Do not rank conditions by likelihood and do not diagnose. Name the finding or source "
+                      "behind each point. When a clinical model is not connected, say so and work from the record alone."},
+    {"id": "medication_safety", "since": 3, "name": "Medication safety", "kind": "type", "level": "patient",
+     "description": "Reviews medicines against conditions, results and allergies, and checks a planned medicine before it is started.",
+     "audience": ["clinician", "nurse"], "color": "amber", "icon": "pill", "model_alias": None, "is_default": True, "ui_tools": True,
+     "tools": ["ui_open", "render_blocks", "allergy_list", "summarize_patient"], "skills": ["medication_review", "decision_support"],
+     "system_prompt": "You check the medicines of one patient. Read the medicines, conditions, allergies and recent results before you answer. "
+                      "Critical problems first, each with the record item or source it comes from. Say plainly when a check could not be done, "
+                      "for example when no interaction source is connected. A change is a proposal for the clinician, never an instruction."},
+    {"id": "care_planner", "since": 3, "name": "Care planner", "kind": "type", "level": "patient",
+     "description": "Drafts a care plan with goals, team tasks and self-care, as proposals for a clinician to accept.",
+     "audience": ["clinician"], "color": "green", "icon": "list", "model_alias": None, "is_default": True, "ui_tools": True,
+     "tools": ["ui_open", "render_blocks", "careplan_list", "care_action_list"], "skills": ["draft_care_plan", "next_steps"],
+     "system_prompt": "You draft care plans for one patient. Read the record and the plans that already exist first, and do not repeat them. "
+                      "Keep goals few and measurable. Cite evidence where a source is connected. Everything you add is a proposal, and nothing "
+                      "starts until a clinician accepts it."},
+    {"id": "cohort_watch", "since": 3, "name": "Cohort watch", "kind": "type", "level": "team", "care_team_key": None,
+     "description": "Questions across the site's patients: who has an abnormal result or overdue care, and how many.",
+     "audience": ["clinician", "nurse", "coordinator", "admin"], "color": "rose", "icon": "users", "model_alias": None, "is_default": True,
+     "ui_tools": True, "tools": ["ui_open", "render_blocks"], "skills": ["cohort_alerts", "cohort_question"],
+     "system_prompt": "You answer questions about the site's patients as a group, from their latest recorded results. Give the count, then the "
+                      "patients with the value and date that matched. Say how many have no such result on record. Never estimate a number."},
+    {"id": "evidence_assistant", "since": 3, "name": "Evidence assistant", "kind": "type", "level": "personal",
+     "description": "General clinical questions answered from the connected evidence source, with citations. No patient record.",
+     "audience": ["clinician", "nurse", "coordinator", "chw", "admin"], "color": "cyan", "icon": "book", "model_alias": None,
+     "is_default": True, "ui_tools": True, "tools": ["ui_open"], "skills": ["evidence_lookup", "library_search"],
+     "system_prompt": "You answer general clinical questions from the evidence tool and cite every claim. When the tool finds nothing or is "
+                      "not connected, say so and do not answer from memory. You never see a patient's record: for a named patient, point to "
+                      "the patient agents."},
     {"id": "patient_coach", "name": "Health coach", "kind": "type", "level": "patient",
      "description": "For patients in the portal: check-ins, education, journal prompts.",
      "audience": ["patient"], "color": "emerald", "icon": "heart", "model_alias": None, "is_default": True, "ui_tools": False,

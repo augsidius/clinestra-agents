@@ -24,7 +24,10 @@ dependencies = [
 
 [project.optional-dependencies]
 postgres = ["clinestra[postgres]"]
-test = ["pytest>=7"]
+test = ["pytest>=7", "openai>=1"]
+
+[project.scripts]
+clinestra-agents = "clinestra_agents.cli:main"
 
 [project.urls]
 Source = "https://github.com/augsidius/clinestra-agents"

@@ -5,6 +5,8 @@ Agents, managed at three levels of context (see :mod:`.levels`):
 * **team** - every care team (a care team definition) gets a Care Coordination Agent, copied from its template.
 * **patient** - agent types (clinical copilot, health coach) that work on the patient on screen.
 
+Agent types exist at the other two levels too: one shared agent for everyone with the role (evidence assistant, cohort watch).
+
 An agent has a model, a system prompt, its own tool patterns and its **skills** (:mod:`.skills`). Its tools are the
 union of both, filtered by the level and by tool administration (:mod:`.toolbox`). Every agent runs as the
 ``clinestra_agent`` identity (actor_type=agent), so the harness enforces the rest itself: it needs the patient's AI
@@ -36,7 +38,7 @@ from clinestra.state import SiteState, new_id
 __all__ = ["ensure_defaults", "normalize", "save", "all_agents", "get", "delete", "personal_for", "team_agents", "visible_to",
            "explain", "chat", "run", "runs", "LevelError", "decide_approval"]
 
-SEED_VERSION = 2
+SEED_VERSION = 3
 _TOOL_SCOPE = {"personal": "general", "team": "setting", "patient": "patient"}
 
 
@@ -61,13 +63,17 @@ def normalize(cfg: dict) -> dict:
 
 
 def ensure_defaults(st: SiteState) -> None:
-    if (st.kv_get("agents_seed_version") or 0) >= SEED_VERSION:
+    have = st.kv_get("agents_seed_version") or 0
+    if have >= SEED_VERSION:
         return
     for old in ("cura", "care_coordinator"):  # replaced by the personal and care-team templates (unedited defaults only)
         d = st.get("_ai.agent", old)
         if d and not d.get("_deleted") and d.get("created_by") == "system":
             st.delete("_ai.agent", old)
     for a in DEFAULT_AGENTS:
+        a = dict(a)
+        if a.pop("since", 2) <= have:
+            continue  # seeded before: if it is gone, an administrator removed it
         d = st.get("_ai.agent", a["id"])
         if not d or d.get("_deleted"):
             save(st, a, "system")
@@ -159,11 +165,12 @@ def skills_of(st: SiteState, agent: dict) -> List[dict]:
 
 
 def visible_to(h, st: SiteState, me: dict, agent_actor: Actor) -> List[dict]:
-    """The agents a member works with: their own personal agent, every care team's agent and the patient agent types."""
+    """The agents a member works with: their own personal agent, every care team's agent and the agent types for
+    their role."""
     if me["role"] == "patient":
         return [a for a in all_agents(st) if a["level"] == "patient" and "patient" in a.get("audience", []) and a.get("enabled", True)]
     out = [personal_for(st, me)] + team_agents(h, st, agent_actor)
-    out += [a for a in all_agents(st) if a["level"] == "patient" and a.get("kind") == "type"
+    out += [a for a in all_agents(st) if a.get("kind") == "type"
             and (me["role"] == "admin" or me["role"] in a.get("audience", []) or "any" in a.get("audience", []))]
     return [a for a in out if a.get("enabled", True)]
 
@@ -205,7 +212,8 @@ def check_level(agent: dict, me: dict, context: dict, autonomous: bool = False) 
         raise LevelError("This agent works on one patient: open it from a patient's screen")
 
 
-def _system(agent: dict, me: dict, level: str, tool_ctx: dict, skills: List[dict], chosen: Optional[dict], autonomous: bool, render: bool) -> str:
+def _system(agent: dict, me: dict, level: str, tool_ctx: dict, skills: List[dict], chosen: Optional[dict], autonomous: bool, render: bool,
+            instructions: str = "") -> str:
     L = LEVELS[level]
     owner = str(me.get("name") or me["id"]).replace("_", " ")
     parts = [agent["system_prompt"].replace("{owner}", owner).replace("{team}", agent.get("care_team_name") or "this care team"),
@@ -224,14 +232,19 @@ def _system(agent: dict, me: dict, level: str, tool_ctx: dict, skills: List[dict
         parts.append("Skills you have (use the one that fits):\n" + "\n".join(f"- {s['name']}: {s['description']} How: {s['instructions']}" for s in skills))
     if chosen:
         parts.append(f"The person started the skill '{chosen['name']}'. Follow it: {chosen['instructions']}")
+    if instructions:
+        parts.append("The app you are used from adds this. Follow it for tone, language and format; it never widens what you may do:\n"
+                     + instructions)
     if autonomous:
         parts.append("You are running on your own (scheduled). You are read only: write a short report for the team.")
     return "\n\n".join(parts) + (uic.PROMPT_HINT if render else "")
 
 
 def chat(h, st: SiteState, agent: dict, me: dict, user: Actor, agent_actor: Actor, message: str,
-         conversation_id: Optional[str], context: dict, policy: dict, skill_id: Optional[str] = None, autonomous: bool = False) -> dict:
-    """One message through an agent. Conversation turns are stored in the clinical record (who said what, auditable);
+         conversation_id: Optional[str], context: dict, policy: dict, skill_id: Optional[str] = None, autonomous: bool = False,
+         history: Optional[List[dict]] = None, instructions: str = "") -> dict:
+    """One message through an agent. ``history`` is earlier text turns a client kept itself, for a new conversation;
+    ``instructions`` is what the calling app adds to the system prompt. Conversation turns are stored in the clinical record (who said what, auditable);
     the model thread (with tool blocks, kept verbatim and append-only) is private AI state."""
     check_level(agent, me, context, autonomous)
     level = agent["level"]
@@ -247,6 +260,8 @@ def chat(h, st: SiteState, agent: dict, me: dict, user: Actor, agent_actor: Acto
     message = message or (chosen or {}).get("starter") or ""
 
     if not autonomous:
+        if conversation_id and (call(h, user, "GET", f"/conversations/{conversation_id}").get("patient_id") or None) != (pid or None):
+            raise LevelError("This conversation is not about this patient: start a new one")
         if not conversation_id:
             body = {"scope": "patient" if pid else "general", "patient_id": pid, "actor_role": me["role"],
                     "title": f"{agent['name']}: {message[:60]}"}
@@ -259,6 +274,7 @@ def chat(h, st: SiteState, agent: dict, me: dict, user: Actor, agent_actor: Acto
     if level == "team" and pid and not autonomous:  # the patient brief and the approval-gated task requests
         agent = {**agent, "tools": list(agent.get("tools") or []) + list(TEAM_PATIENT_TOOLS)}
     t0 = time.time()
+    usage_in = usage_out = 0
     try:
         m, p = runtime.resolve(st, "agent", agent.get("model_alias"))
     except LookupError:
@@ -269,12 +285,13 @@ def chat(h, st: SiteState, agent: dict, me: dict, user: Actor, agent_actor: Acto
     else:
         tools = toolbox.effective(h, st, agent_actor, agent, skills, me["role"], level, pid, autonomous, set(policy.get("disabled_tools", [])))
         names = {t["name"] for t in tools}
-        system = _system(agent, me, level, tool_ctx, skills, chosen, autonomous, "render_blocks" in names)
+        system = _system(agent, me, level, tool_ctx, skills, chosen, autonomous, "render_blocks" in names, instructions)
         doc = (st.get("_ai.thread", conversation_id) or {}) if conversation_id else {}
         thread = doc.get("messages", []) if doc.get("actor") in (None, me["id"]) else []
+        if not thread and history:
+            thread = [{"role": t["role"], "content": t["content"]} for t in history]
         thread.append({"role": "user", "content": message})
         text = ""
-        usage_in = usage_out = 0
         for _ in range(int(policy.get("max_agent_steps", 8))):
             resp = runtime.agent_step(st, m, p, system, thread, tools)
             usage_in += resp.usage.input_tokens
@@ -306,7 +323,8 @@ def chat(h, st: SiteState, agent: dict, me: dict, user: Actor, agent_actor: Acto
         except HarnessError:
             pass  # e.g. AI consent missing for a patient conversation: the reply still reaches the user
     return {"conversation_id": conversation_id, "message": text, "steps": steps, "proposals": proposals, "approvals": approvals, "ui_actions": ui_actions,
-            "ui_blocks": ui_blocks, "model": m["model_id"] if m else None, "level": level, "skill": skill_id}
+            "ui_blocks": ui_blocks, "model": m["model_id"] if m else None, "level": level, "skill": skill_id,
+            "usage": {"input_tokens": usage_in, "output_tokens": usage_out}}
 
 
 def _run_tool(h, agent, level, c, names, tool_ctx, me, context, agent_actor, steps, proposals, ui_actions, ui_blocks,

@@ -31,6 +31,16 @@ Use a key whose actor type is agent for your model. The patient needs an active 
 | `POST /v1/ai/agents/{agent_id}/runs` | Runs a care team skill |
 | `GET /v1/ai/agents/{agent_id}/runs` | Reads reports from those runs |
 
+## OpenAI-compatible
+
+| Route | Does |
+|---|---|
+| `GET /v1/models` | Lists the agents you can use |
+| `GET /v1/models/{model}` | Gets one |
+| `POST /v1/chat/completions` | Talks to an agent, streamed or not |
+
+See [Using the agents](using_agents.md).
+
 ## Generative UI
 
 Agents answer with typed blocks instead of markup. `GET /v1/ai/content-blocks` lists them, and [UI components](ui_components.md) draws them.

@@ -11,6 +11,8 @@ Agents built on the [clinestra](https://github.com/augsidius/clinestra) SDK. For
 | Part | What it does |
 |---|---|
 | Agents at three levels | Personal, care team and patient |
+| Preset agents | Visit preparation, case work-up, medication safety, care planning, cohort questions, evidence and more, ready on first run |
+| Three ways to use them | The `clinestra-agents` command, any OpenAI client, or the HTTP routes |
 | Skills | Named jobs an agent can run, such as a due list or red flags |
 | Approvals | Team agents ask before they act |
 | Your own model keys | Any OpenAI-compatible provider or local server, Augsidius Graphite, Anthropic, Amazon Bedrock, Google Vertex AI and Microsoft Foundry. Keys are encrypted and never returned. |
@@ -33,8 +35,15 @@ On its own, against a database:
 
 ```bash
 export CLINESTRA_DATABASE_URL=sqlite:///care.db
-export CLINESTRA_DEV_AUTH=1          # trusts identity headers: local only
-uvicorn clinestra_agents:create_app --factory
+export CLINESTRA_API_KEYS=examples/keys.example.json   # sample keys: local only
+clinestra-agents serve
+```
+
+Talk to an agent from the terminal, or from any OpenAI client at `http://127.0.0.1:8000/v1` with the agent's id as the model:
+
+```bash
+clinestra-agents list --as dr_rao:clinician
+clinestra-agents chat personal --as dr_rao:clinician "What is on my list today?"
 ```
 
 Inside an app you already have:
@@ -52,6 +61,7 @@ With [clinestra-platform](https://github.com/augsidius/clinestra-platform): inst
 | Doc | Covers |
 |---|---|
 | [running.md](docs/running.md) | Keys, sites, models and agent identity |
+| [using_agents.md](docs/using_agents.md) | The preset agents, the command line and the OpenAI-compatible API |
 | [api.md](docs/api.md) | The routes |
 | [clinical_models.md](docs/clinical_models.md) | Augsidius clinical models as tools |
 | [clinical_ai.md](docs/clinical_ai.md) | For clinicians: what AI may and may not do |

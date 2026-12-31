@@ -62,7 +62,7 @@ def test_explorer_lists_three_levels_and_the_member_s_agents(c):
     by_level = {}
     for a in ex["agents"]:
         by_level.setdefault(a["level"], []).append(a)
-    mine = by_level["personal"]
+    mine = [a for a in by_level["personal"] if a["kind"] == "personal"]  # beside the shared evidence assistant
     assert len(mine) == 1 and mine[0]["owner_id"] == "dr_a" and mine[0]["kind"] == "personal"
     assert "ohs_team" in [a["care_team_key"] for a in by_level["team"]]  # added to the care team automatically
     assert any(a["id"] == "clinical_copilot" for a in by_level["patient"])
