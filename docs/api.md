@@ -41,9 +41,9 @@ Use a key whose actor type is agent for your model. The patient needs an active 
 
 See [Using the agents](using_agents.md).
 
-## Generative UI
+## UI blocks
 
-Agents answer with typed blocks instead of markup. `GET /v1/ai/content-blocks` lists them, and [UI components](ui_components.md) draws them.
+Agents answer with typed blocks instead of markup. `GET /v1/ai/content-blocks` lists them. See [UI blocks](ui_components.md).
 
 ## Administration
 
@@ -59,4 +59,4 @@ An admin connects model providers and sets policy. Provider keys are stored encr
 | `GET /v1/admin/usage` | Shows usage |
 | `GET /v1/admin/audit` | Shows the admin audit log |
 
-More detail is in [Running the agents](running.md).
+`/v1/admin/agents`, `/v1/admin/skills` and `/v1/admin/tools` are covered in [Customize agents](customize.md). To connect a provider, see [Running the agents](running.md#choose-a-provider).

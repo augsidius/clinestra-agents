@@ -65,7 +65,8 @@ With [clinestra-platform](https://github.com/augsidius/clinestra-platform): inst
 | [api.md](docs/api.md) | The routes |
 | [clinical_models.md](docs/clinical_models.md) | Augsidius clinical models as tools |
 | [clinical_ai.md](docs/clinical_ai.md) | For clinicians: what AI may and may not do |
-| [ui_components.md](docs/ui_components.md) | Drawing agent output in React |
+| [customize.md](docs/customize.md) | Your own agents, skills, tools and policy |
+| [ui_components.md](docs/ui_components.md) | The typed blocks an agent can answer with |
 
 ## Licence
 

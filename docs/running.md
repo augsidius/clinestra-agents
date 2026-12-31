@@ -1,5 +1,33 @@
 # Running the agents
 
+## Install
+
+The agents aren't on PyPI. Fork [clinestra-agents](https://github.com/augsidius/clinestra-agents), then:
+
+```bash
+git clone https://github.com/augsidius/clinestra-agents
+cd clinestra-agents
+pip install -e .
+```
+
+Run them in one of three ways:
+
+| Way | How |
+|---|---|
+| With [clinestra-platform](https://github.com/augsidius/clinestra-platform/blob/main/docs/quickstart.md) | Install both in one environment. The platform finds the agents by itself |
+| On their own | `clinestra-agents serve`, with `CLINESTRA_DATABASE_URL` and `CLINESTRA_API_KEYS` set |
+| In your own FastAPI app | `attach(app, harness, auth)`, below |
+
+```python
+from clinestra_agents import attach
+
+attach(app, harness, auth)           # auth turns a request into a clinestra Actor
+```
+
+`examples/keys.example.json` has sample keys for a local try. Then [connect a model](#choose-a-provider).
+
+## Routes
+
 | Prefix | What |
 |---|---|
 | `/v1/ai` | `POST /v1/ai` (streamed feature text, or one tool step), `GET /v1/ai/status`, agents, runs and approvals |
@@ -59,9 +87,9 @@ tools (`summarize_patient(prose=True)`, `extract_observations`, `clinical_reason
 `/v1/health` reports `llm: true`. Outside a request it uses the install's main site (`CLINESTRA_SITE`, else the
 `portal_service` key's site, else the first staff key's site).
 
-## Agents
+## Agent identity
 
-Agents are per-site configuration (name, audience, scope, model, prompt, agentic and clinical tool allow-lists). They
+Agents are [per-site configuration](customize.md): name, audience, level, model, prompt and tools. They
 run as the `clinestra_agent` identity (`actor_type=agent`), through the same harness calls as the HTTP API, so the harness
 enforces AI consent and turns clinical changes into proposals. Without a model they answer from the deterministic
 harness tools. Service identities (`clinestra_agent`, `portal_service`) are taken from the keys file when present there,

@@ -1,10 +1,10 @@
 # Using the agents
 
-The agents answer in three places: the terminal, any OpenAI client, and the routes in [api.md](api.md). The same rules apply in all three: who may use an agent, the site's policy and budget, the patient's AI consent, and a proposal for every clinical change.
+The agents answer in three places: the terminal, any OpenAI client, and the routes in [the agent API](api.md). The same rules apply in all three: who may use an agent, the site's policy and budget, the patient's AI consent, and a proposal for every clinical change.
 
 ## Preset agents
 
-Every site starts with these. An administrator can edit, switch off, delete or add agents at `/v1/admin/agents`.
+Every site starts with these. An administrator can [edit, turn off or add agents](customize.md).
 
 | Agent | Level | For | What it does |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Every site starts with these. An administrator can edit, switch off, delete or a
 | `care_planner` | Patient | Clinician | Drafts goals, team tasks and self-care |
 | `patient_coach` | Patient | The patient | Check-ins and education in the patient app |
 
-Without a model, agents answer from the deterministic tools and say so. Connect one as described in [running.md](running.md). `evidence_assistant` needs an evidence source, and `case_workup_agent` is most useful with [Augsidius clinical models](clinical_models.md).
+Without a model, agents answer from the deterministic tools and say so. Connect one as described in [Run the agents](running.md#choose-a-provider). `evidence_assistant` needs an evidence source, and `case_workup_agent` is most useful with [Augsidius clinical models](clinical_models.md).
 
 A site that already runs the agents gets the new presets once, on first use after the upgrade. Agents an administrator edited or deleted stay as they are.
 
@@ -72,7 +72,7 @@ What goes in `metadata` (all optional, all strings):
 | `encounter_id` | The visit, for patient agents |
 | `skill` | Start one of the agent's skills |
 | `conversation_id` | Continue a conversation. It must be about the same patient. |
-| `ui_blocks` | `"true"` lets the agent answer with [UI components](ui_components.md) and open screens |
+| `ui_blocks` | `"true"` lets the agent answer with [UI blocks](ui_components.md) and open screens |
 
 What the format has no place for comes back in `clinestra`: `conversation_id`, `steps`, `proposals`, `approvals`, `ui_blocks`, `ui_actions` and `answered_by` (the model behind the agent). In a stream it is on the last chunk with a `finish_reason`. Decide an approval at `POST /v1/ai/approvals/{id}`.
 
